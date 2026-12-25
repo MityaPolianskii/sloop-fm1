@@ -765,7 +765,7 @@ typedef struct {
                                                     * so 2.2 still reads its part (st_load cuts at its size) */
 } persist_t;
 _Static_assert(sizeof(side_rec_t) == 80u && sizeof(side_rec_t) <= ST_SIDE_MAX, "the side record: theme, favourites");
-static side_rec_t side_out;
+static struct { side_rec_t user; uint8_t tail[ST_SIDE_MAX - sizeof(side_rec_t)]; } side_out;
 #define PERSIST_SIZE_V22 __builtin_offsetof(persist_t, lights)   /* the settings as 2.2 wrote them (no lights) */
 _Static_assert(sizeof(persist_t) == PERSIST_SIZE_V22 + 4u, "lights: the last word, no padding before it");
 #if FELUCCA_ARRANGER
@@ -954,7 +954,10 @@ UI_SMALL static int settings_write(const persist_t *p)
     midi_part_fill(mp);
     /* the third part only when it is not the default: without, the object is exactly 2.5's (2.5 reads it whole, SYN
      * kits included; with it, it takes the object for one without them). 2.7: the theme in the side record */
-    side_fill(&side_out);
+    /* Preserve opaque side data owned by another compatible profile. */
+    if (st_side_load(OBJ_SETTINGS, &side_out, sizeof side_out))
+        memset(&side_out, 0xFF, sizeof side_out);
+    side_fill(&side_out.user);
     st_side = &side_out;
     st_side_len = sizeof side_out;
     rc = st_save3(OBJ_SETTINGS, p, sizeof *p, &dsu, sizeof dsu, mp, midi_part_default(mp) ? 0u : sizeof mp);
